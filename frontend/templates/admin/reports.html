@@ -1,0 +1,189 @@
+{% extends "admin/base.html" %}
+{% block title %}Reports — FaceAttend{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block content %}
+
+<!-- Filters -->
+<div class="card mb-3" style="padding:14px 18px;">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+    <div class="fg" style="flex:1;min-width:120px;margin:0;"><label>Department</label>
+      <select id="f-dept" class="fc" onchange="load()"><option value="">All</option>{% for d in departments %}<option {% if selected.department==d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div>
+    <div class="fg" style="flex:1;min-width:110px;margin:0;"><label>Slot</label>
+      <select id="f-slot" class="fc" onchange="load()"><option value="">All</option>{% for s in slots %}<option {% if selected.slot==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="fg" style="flex:1;min-width:155px;margin:0;"><label>Subject</label>
+      <select id="f-subj" class="fc" onchange="load()"><option value="">All</option>{% for sl,subs in subjects.items() %}{% for sub in subs %}<option {% if selected.subject==sub %}selected{% endif %}>{{ sub }}</option>{% endfor %}{% endfor %}</select></div>
+    <div class="fg" style="min-width:145px;margin:0;"><label>Date</label>
+      <input type="date" id="f-date" class="fc" value="{{ selected.date or '' }}" onchange="load()"/></div>
+    <div style="display:flex;gap:7px;">
+      <button class="btn btn-outline btn-sm" onclick="clearF()">Clear</button>
+      <button class="btn btn-success btn-sm" onclick="exportCSV()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        CSV
+      </button>
+      <button class="btn btn-danger btn-sm" onclick="bulkDelete()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        Delete Filtered
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="g4 mb-3">
+  {% for id,label,color in [('k-total','Records','blue'),('k-students','Students','green'),('k-dates','Dates','amber'),('k-depts','Departments','purple')] %}
+  <div class="card" style="padding:14px 18px;text-align:center;">
+    <div style="font-size:26px;font-weight:800;color:var(--c-{{ color }});" id="{{ id }}">{{ records|length if id=='k-total' else records|map(attribute='roll_no')|unique|list|length if id=='k-students' else records|map(attribute='date')|unique|list|length if id=='k-dates' else records|map(attribute='department')|unique|list|length }}</div>
+    <div style="font-size:10px;font-weight:700;color:var(--c-slate);text-transform:uppercase;letter-spacing:0.5px;margin-top:3px;">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- 2 Charts side by side -->
+<div class="g2 mb-3">
+  <div class="card card-t blue">
+    <div class="card-hd"><span class="card-title">Attendance by Department</span></div>
+    <div style="height:200px;position:relative;"><canvas id="ch1"></canvas></div>
+  </div>
+  <div class="card card-t green">
+    <div class="card-hd"><span class="card-title">Daily Trend</span></div>
+    <div style="height:200px;position:relative;"><canvas id="ch2"></canvas></div>
+  </div>
+</div>
+
+<!-- Records Table -->
+<div class="card">
+  <div class="card-hd">
+    <span class="card-title">Attendance Records <span class="badge bg-slate" id="rec-count">{{ records|length }}</span></span>
+    <div style="display:flex;gap:7px;">
+      <input id="tbl-q" class="fc" placeholder="Search..." style="width:170px;" oninput="searchTbl()"/>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <table id="rec-tbl">
+      <thead><tr><th>#</th><th>Student</th><th>Dept</th><th>Slot</th><th>Subject</th><th>Date</th><th>Time</th><th></th></tr></thead>
+      <tbody>
+        {% for r in records %}
+        <tr data-name="{{ r.name|lower }}" data-roll="{{ r.roll_no|lower }}" data-id="{{ r.id }}">
+          <td class="text-mono text-xs text-slate">{{ loop.index }}</td>
+          <td><div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar" style="width:26px;height:26px;font-size:9px;">{{ r.name[:2]|upper }}</div>
+            <div><div style="font-weight:600;font-size:12px;">{{ r.name }}</div><div class="text-mono text-xs text-slate">{{ r.roll_no }}</div></div>
+          </div></td>
+          <td><span class="badge bd-{{ r.department }}">{{ r.department }}</span></td>
+          <td><span class="badge bg-blue">{{ r.slot }}</span></td>
+          <td class="text-xs" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ r.subject }}</td>
+          <td class="text-mono text-xs text-slate">{{ r.date }}</td>
+          <td><span class="badge bg-green text-mono">{{ r.time }}</span></td>
+          <td><button class="btn btn-danger btn-sm btn-icon" onclick="delRecord({{ r.id }},this)" title="Delete">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+          </button></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="tbl-empty">No records for selected filters</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let DATA={{ records|tojson }};
+const TT={backgroundColor:'#0f172a',titleColor:'#fff',bodyColor:'#94a3b8',padding:10};
+let charts={};
+function countBy(d,k){return d.reduce((a,r)=>{a[r[k]]=(a[r[k]]||0)+1;return a;},{});}
+
+function buildCharts(d){
+  Object.values(charts).forEach(c=>c.destroy());charts={};
+  const dc=countBy(d,'department');
+  const depts=['CSE','ECE','MECH','EEE'];
+  const sortedDates=Object.keys(countBy(d,'date')).sort();
+  const dateCounts=countBy(d,'date');
+
+  charts.c1=new Chart(document.getElementById('ch1'),{type:'bar',
+    data:{labels:depts,datasets:[{data:depts.map(dp=>dc[dp]||0),
+      backgroundColor:['#2563eb','#7c3aed','#d97706','#059669'],borderRadius:6,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...TT}},
+      scales:{x:{grid:{display:false}},y:{grid:{color:'#f1f5f9'},beginAtZero:true,ticks:{stepSize:1}}}}});
+
+  charts.c2=new Chart(document.getElementById('ch2'),{type:'line',
+    data:{labels:sortedDates,datasets:[{data:sortedDates.map(dt=>dateCounts[dt]),
+      borderColor:'#059669',backgroundColor:'rgba(5,150,105,0.08)',
+      pointBackgroundColor:'#059669',pointBorderColor:'#fff',pointBorderWidth:2,pointRadius:4,
+      tension:0.4,fill:true}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...TT}},
+      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6}},y:{grid:{color:'#f1f5f9'},beginAtZero:true}}}});
+
+  // KPIs
+  document.getElementById('k-total').textContent=d.length;
+  document.getElementById('k-students').textContent=new Set(d.map(r=>r.roll_no)).size;
+  document.getElementById('k-dates').textContent=new Set(d.map(r=>r.date)).size;
+  document.getElementById('k-depts').textContent=new Set(d.map(r=>r.department)).size;
+}
+buildCharts(DATA);
+
+async function load(){
+  const dept=document.getElementById('f-dept').value;
+  const slot=document.getElementById('f-slot').value;
+  const subj=document.getElementById('f-subj').value;
+  const date=document.getElementById('f-date').value;
+  const p=new URLSearchParams();
+  if(dept)p.set('department',dept);if(slot)p.set('slot',slot);
+  if(subj)p.set('subject',subj);if(date)p.set('date',date);
+  DATA=await(await fetch('/api/attendance/records?'+p)).json();
+  buildCharts(DATA);updateTable(DATA);
+}
+function clearF(){
+  ['f-dept','f-slot','f-subj'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-date').value='';load();
+}
+function updateTable(d){
+  const tb=document.getElementById('rec-tbl').querySelector('tbody');
+  document.getElementById('rec-count').textContent=d.length;
+  if(!d.length){tb.innerHTML='<tr><td colspan="8" class="tbl-empty">No records</td></tr>';return;}
+  tb.innerHTML=d.map((r,i)=>`<tr data-name="${r.name.toLowerCase()}" data-roll="${r.roll_no.toLowerCase()}" data-id="${r.id}">
+    <td class="text-mono text-xs text-slate">${i+1}</td>
+    <td><div style="display:flex;align-items:center;gap:8px;"><div class="avatar" style="width:26px;height:26px;font-size:9px;">${r.name.slice(0,2).toUpperCase()}</div><div><div style="font-weight:600;font-size:12px;">${r.name}</div><div class="text-mono text-xs text-slate">${r.roll_no}</div></div></div></td>
+    <td><span class="badge bd-${r.department}">${r.department}</span></td>
+    <td><span class="badge bg-blue">${r.slot}</span></td>
+    <td class="text-xs" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.subject}</td>
+    <td class="text-mono text-xs text-slate">${r.date}</td>
+    <td><span class="badge bg-green text-mono">${r.time}</span></td>
+    <td><button class="btn btn-danger btn-sm btn-icon" onclick="delRecord(${r.id},this)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></td>
+  </tr>`).join('');
+}
+function searchTbl(){
+  const q=document.getElementById('tbl-q').value.toLowerCase();
+  document.querySelectorAll('#rec-tbl tbody tr[data-id]').forEach(tr=>{
+    tr.style.display=(!q||tr.dataset.name.includes(q)||tr.dataset.roll.includes(q))?'':'none';
+  });
+}
+async function delRecord(id,btn){
+  if(!confirm('Delete this attendance record?'))return;
+  btn.disabled=true;
+  const r=await fetch(`/api/attendance/${id}`,{method:'DELETE'});
+  const j=await r.json();
+  if(j.success){btn.closest('tr').remove();showToast('Record deleted','success');}
+  else{btn.disabled=false;showToast(j.message,'error');}
+}
+async function bulkDelete(){
+  const dept=document.getElementById('f-dept').value;
+  const slot=document.getElementById('f-slot').value;
+  const subj=document.getElementById('f-subj').value;
+  const date=document.getElementById('f-date').value;
+  const msg=`Delete ALL attendance records${dept?' for '+dept:''}${slot?' '+slot:''}${subj?' ('+subj+')':''}${date?' on '+date:''}?\n\nThis cannot be undone.`;
+  if(!confirm(msg))return;
+  await fetch('/api/attendance/bulk_delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({department:dept||null,slot:slot||null,subject:subj||null,date:date||null})});
+  showToast('Records deleted','success');setTimeout(()=>load(),500);
+}
+function exportCSV(){
+  const rows=[['#','Name','Roll No','Dept','Slot','Subject','Date','Time']];
+  DATA.forEach((r,i)=>rows.push([i+1,r.name,r.roll_no,r.department,r.slot,r.subject,r.date,r.time]));
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`attendance_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  showToast('Exported','success');
+}
+</script>
+{% endblock %}

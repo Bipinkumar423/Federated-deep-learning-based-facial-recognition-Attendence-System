@@ -1,0 +1,102 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard — FaceAttend{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+{% set total=students|length %}
+{% set reg=students|selectattr('registered','equalto',1)|list|length %}
+{% set pend=total-reg %}
+
+<div class="stat-row">
+  {% set stats=[
+    ('Total Students',total,'blue','100','<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
+    ('Face Registered',reg,'green',(reg/total*100)|round(0)|int if total else 0,'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'),
+    ('Pending Setup',pend,'amber',(pend/total*100)|round(0)|int if total else 0,'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+    ('Sessions Today',summary|length,'purple',75,'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'),
+  ] %}
+  {% for label,val,color,pct,path in stats %}
+  <div class="stat">
+    <div class="stat-top">
+      <div class="stat-ico {{ color }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">{{ path|safe }}</svg>
+      </div>
+      <span class="badge bg-{{ color }}">{{ pct }}%</span>
+    </div>
+    <div class="stat-val">{{ val }}</div>
+    <div class="stat-label">{{ label }}</div>
+    <div class="stat-bar"><div class="stat-bar-f bg-{{ color }}" data-w="{{ pct }}" style="background:var(--c-{{ color }});width:0;"></div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="g2 mb-3" style="align-items:start;">
+  <!-- Dept chart -->
+  <div class="card card-t blue">
+    <div class="card-hd"><span class="card-title">Department Distribution</span></div>
+    <div style="height:200px;position:relative;"><canvas id="deptChart"></canvas></div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;justify-content:center;">
+      {% for d,col in [('CSE','#2563eb'),('ECE','#7c3aed'),('MECH','#d97706'),('EEE','#059669')] %}
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--c-slate);">
+        <div style="width:8px;height:8px;border-radius:3px;background:{{ col }};"></div>{{ d }}:
+        <strong>{{ students|selectattr('department','equalto',d)|list|length }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Recent sessions -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-title">Recent Sessions</span>
+      <a href="/admin/reports" class="btn btn-outline btn-sm">View All</a>
+    </div>
+    {% if summary %}
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Dept</th><th>Slot / Subject</th><th>Date</th><th>Present</th></tr></thead>
+        <tbody>
+          {% for r in summary[:6] %}
+          <tr>
+            <td><span class="badge bd-{{ r.department }}">{{ r.department }}</span></td>
+            <td><div style="font-weight:600;font-size:12px;">{{ r.slot }}</div><div class="text-slate text-xs" style="margin-top:1px;">{{ r.subject }}</div></td>
+            <td class="text-mono text-xs text-slate">{{ r.date }}</td>
+            <td><span class="badge bg-green">{{ r.count }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty" style="padding:32px;">
+      <svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <div class="empty-txt">No sessions yet. Start a live session.</div>
+      <a href="/admin/live" class="btn btn-primary btn-sm mt-2">Start Session</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Quick actions -->
+<div class="card">
+  <div class="card-title" style="margin-bottom:14px;">Quick Actions</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="/admin/live"      class="btn btn-success">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      Start Live Attendance
+    </a>
+    <a href="/admin/students"  class="btn btn-primary">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      View Students
+    </a>
+    <a href="/admin/reports"   class="btn btn-outline">View Reports</a>
+    <a href="/admin/federated" class="btn btn-outline">Federated AI</a>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const DC={CSE:{{ students|selectattr('department','equalto','CSE')|list|length }},ECE:{{ students|selectattr('department','equalto','ECE')|list|length }},MECH:{{ students|selectattr('department','equalto','MECH')|list|length }},EEE:{{ students|selectattr('department','equalto','EEE')|list|length }}};
+new Chart(document.getElementById('deptChart'),{type:'doughnut',
+  data:{labels:['CSE','ECE','MECH','EEE'],datasets:[{data:Object.values(DC),backgroundColor:['#2563eb','#7c3aed','#d97706','#059669'],borderColor:'#fff',borderWidth:3,hoverOffset:5}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{backgroundColor:'#0f172a',titleColor:'#fff',bodyColor:'#94a3b8',padding:10,callbacks:{label:c=>`${c.label}: ${c.raw} students`}}}}});
+</script>
+{% endblock %}

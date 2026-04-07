@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{% block title %}Admin — FaceAttend{% endblock %}</title>
+<link rel="stylesheet" href="/static/css/main.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="sb-top">
+    <div class="sb-brand">
+      <div class="sb-brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>
+      </div>
+      <div><div class="sb-brand-name">FaceAttend</div><div class="sb-brand-ver">v5.0 — Admin</div></div>
+    </div>
+    <div class="sb-role-tag">
+      <div class="sb-role-dot admin"></div>
+      <span class="sb-role-txt">Administrator</span>
+    </div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-sec">Main</div>
+    <a href="/admin"           class="sb-link {% if request.path=='/admin' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="/admin/students"  class="sb-link {% if request.path=='/admin/students' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Students</span>
+    </a>
+    <a href="/admin/live"      class="sb-link {% if request.path=='/admin/live' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      <span>Live Attendance</span>
+    </a>
+    <div class="sb-sec">Analytics</div>
+    <a href="/admin/reports"   class="sb-link {% if request.path=='/admin/reports' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Reports</span>
+    </a>
+    <div class="sb-sec">System</div>
+    <a href="/admin/federated" class="sb-link {% if request.path=='/admin/federated' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96-.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-1.66z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96-.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24A2.5 2.5 0 0 0 14.5 2z"/></svg>
+      <span>Federated AI</span>
+      <span class="sb-badge">AI</span>
+    </a>
+    <a href="/admin/users"     class="sb-link {% if request.path=='/admin/users' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>Users</span>
+    </a>
+  </nav>
+  <div class="sb-bottom">
+    <div class="sb-user">
+      <div class="sb-avatar">{{ user.full_name[0]|upper if user.full_name else 'A' }}</div>
+      <div><div class="sb-uname">{{ user.full_name }}</div><div class="sb-urole">Admin</div></div>
+    </div>
+    <a href="/logout" class="sb-logout">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span>Sign out</span>
+    </a>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="tb-title">{% block page_title %}Dashboard{% endblock %}</div>
+    <div class="tb-right">
+      <span class="tb-chip" id="live-badge">Idle</span>
+      <span class="tb-time" id="clock"></span>
+    </div>
+  </div>
+  <div class="page">{% block content %}{% endblock %}</div>
+</div>
+</div>
+<div id="toast-c"></div>
+<script src="/static/js/main.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

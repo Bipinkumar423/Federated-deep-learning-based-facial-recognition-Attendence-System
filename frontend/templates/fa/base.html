@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{% block title %}FA — FaceAttend{% endblock %}</title>
+<link rel="stylesheet" href="/static/css/main.css"/>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="sb-top">
+    <div class="sb-brand">
+      <div class="sb-brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>
+      </div>
+      <div><div class="sb-brand-name">FaceAttend</div><div class="sb-brand-ver">FA Portal</div></div>
+    </div>
+    <div class="sb-role-tag">
+      <div class="sb-role-dot fa"></div>
+      <span class="sb-role-txt">Faculty Assistant</span>
+    </div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-sec">Registration</div>
+    <a href="/fa" class="sb-link {% if request.path=='/fa' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>Overview</span>
+    </a>
+    <a href="/fa/register" class="sb-link {% if request.path=='/fa/register' %}on{% endif %}">
+      <svg class="sb-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>Add Student</span>
+    </a>
+  </nav>
+  <div class="sb-bottom">
+    <div class="sb-user">
+      <div class="sb-avatar" style="background:#059669;">{{ user.full_name[0]|upper if user.full_name else 'F' }}</div>
+      <div><div class="sb-uname">{{ user.full_name }}</div><div class="sb-urole">Faculty Assistant</div></div>
+    </div>
+    <a href="/logout" class="sb-logout">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      <span>Sign out</span>
+    </a>
+  </div>
+</aside>
+<div class="main">
+  <div class="topbar">
+    <div class="tb-title">{% block page_title %}FA Portal{% endblock %}</div>
+    <div class="tb-right"><span class="tb-time" id="clock"></span></div>
+  </div>
+  <div class="page">{% block content %}{% endblock %}</div>
+</div>
+</div>
+<div id="toast-c"></div>
+<script src="/static/js/main.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

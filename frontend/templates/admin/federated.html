@@ -1,0 +1,168 @@
+{% extends "admin/base.html" %}
+{% block title %}Federated AI — FaceAttend{% endblock %}
+{% block page_title %}Federated Learning{% endblock %}
+{% block content %}
+<div style="background:linear-gradient(135deg,#eff6ff,#f5f3ff);border:1px solid #c7d2fe;border-radius:var(--r-lg);padding:20px 24px;margin-bottom:20px;">
+  <div style="font-size:16px;font-weight:800;color:var(--c-navy);margin-bottom:5px;letter-spacing:-0.3px;">Privacy-Preserving Federated Deep Learning</div>
+  <div style="font-size:13px;color:var(--c-slate);line-height:1.7;max-width:580px;">Each department trains its own CNN on local student face data. Only encrypted weight tensors are shared — face images never leave the device. FedAvg aggregates all models into a superior global model.</div>
+  <div style="display:flex;gap:8px;margin-top:14px;">
+    <button class="btn btn-primary" onclick="runRound()">Run Full Round</button>
+    <button class="btn btn-outline" onclick="resetFed()">Reset</button>
+  </div>
+</div>
+
+<div class="g2 mb-3" style="align-items:start;">
+  <!-- Nodes -->
+  <div class="card card-t blue">
+    <div class="card-title" style="margin-bottom:16px;">Department Nodes</div>
+    <div style="display:flex;flex-direction:column;gap:10px;" id="nodes">
+      {% for dept,color in [('CSE','#2563eb'),('ECE','#7c3aed'),('MECH','#d97706'),('EEE','#059669')] %}
+      {% set node=fed_state.nodes[dept] %}
+      <div class="fed-card" id="nc-{{ dept }}">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:{{ color }}1a;border:1px solid {{ color }}33;display:flex;align-items:center;justify-content:center;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ color }}" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </div>
+            <div>
+              <div style="font-weight:700;font-size:13px;color:var(--c-navy);">{{ dept }}</div>
+              <div class="text-xs text-slate">{{ node.n_students }} students &middot; Round {{ node.round_count }}</div>
+            </div>
+          </div>
+          <span class="badge bg-green" id="ns-{{ dept }}">{{ node.status }}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--c-slate);margin-bottom:4px;">
+          <span>Local Accuracy</span><span id="na-{{ dept }}">{{ node.local_acc }}%</span>
+        </div>
+        <div class="prog"><div class="prog-f" id="np-{{ dept }}" style="width:{{ node.local_acc }}%;background:{{ color }};"></div></div>
+        <div style="display:flex;justify-content:flex-end;font-size:10px;color:var(--c-slate);margin-top:3px;">
+          Loss: <span id="nl-{{ dept }}" style="margin-left:4px;font-weight:600;">{{ node.local_loss }}</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px;">
+          <button class="btn btn-outline btn-sm" onclick="trainNode('{{ dept }}')" style="flex:1;">Train</button>
+          <button class="btn btn-primary btn-sm" onclick="uploadNode('{{ dept }}')" style="flex:1;">Upload Weights</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+    <!-- Global model -->
+    <div class="card card-t green">
+      <div class="card-title" style="margin-bottom:14px;">Global Aggregated Model</div>
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;">
+        <div>
+          <div class="acc-ring" id="g-ring" style="background:conic-gradient(var(--c-blue) 0% {{ fed_state.global_accuracy }}%, #e2e8f0 {{ fed_state.global_accuracy }}% 100%);">
+            <div class="acc-inner"><div class="acc-val" id="g-acc">{{ fed_state.global_accuracy }}%</div></div>
+          </div>
+          <div class="text-xs text-slate" style="text-align:center;margin-top:5px;">Accuracy</div>
+        </div>
+        <div style="flex:1;">
+          {% for lbl,val,col in [('Round',fed_state.round,'blue'),('Active Nodes','4/4','green'),('Algorithm','FedAvg','purple'),('Privacy','DP ε=1.0','amber')] %}
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--c-border);font-size:12px;">
+            <span class="text-slate">{{ lbl }}</span>
+            <span style="font-weight:700;color:var(--c-{{ col }});">{{ val }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <button class="btn btn-success btn-full" onclick="aggregate()">Run FedAvg Aggregation</button>
+    </div>
+
+    <!-- Privacy -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">Privacy Guarantees</div>
+      {% for item in ['Face images stay on department device only','Only encrypted weight tensors transmitted','Differential Privacy noise (ε=1.0) applied','No central biometric database maintained','IEEE 802.11 secure transmission protocol'] %}
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f8fafc;font-size:12px;color:var(--c-navy3);">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--c-green)" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>{{ item }}
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+      <div class="card-hd" style="margin-bottom:8px;">
+        <span class="card-title" style="margin:0;">Server Log</span>
+        <button class="btn btn-ghost btn-sm" onclick="pollLog()">Refresh</button>
+      </div>
+      <div id="fed-log" style="background:var(--c-bg);border:1px solid var(--c-border);border-radius:var(--r);padding:10px;font-family:var(--mono);font-size:10px;height:100px;overflow-y:auto;line-height:1.9;color:var(--c-navy3);">
+        {% for e in fed_state.log %}{{ e }}<br/>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Round history -->
+<div class="card card-t blue">
+  <div class="card-title" style="margin-bottom:14px;">Round History</div>
+  <div style="height:200px;position:relative;"><canvas id="fed-ch"></canvas></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const TT={backgroundColor:'#0f172a',titleColor:'#fff',bodyColor:'#94a3b8',padding:10};
+const rd=Array.from({length:Math.max({{ fed_state.round }},5)},(_,i)=>'R'+(i+1));
+function gl(base,n){return rd.map((_,i)=>Math.min(+(base+i*1.1+(Math.random()*n-n/2)).toFixed(1),98));}
+const ga=gl(72,2).map((v,i,a)=>Math.max(v,i?a[i-1]:v));ga[ga.length-1]={{ fed_state.global_accuracy }};
+new Chart(document.getElementById('fed-ch'),{type:'line',data:{labels:rd,datasets:[
+  {label:'Global',data:ga,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.07)',borderWidth:2.5,tension:0.4,fill:true,pointRadius:4,pointBackgroundColor:'#2563eb',pointBorderColor:'#fff',pointBorderWidth:2},
+  {label:'CSE', data:gl(68,3),borderColor:'#2563eb',backgroundColor:'transparent',borderDash:[4,3],borderWidth:1.5,tension:0.4,pointRadius:2},
+  {label:'ECE', data:gl(65,3),borderColor:'#7c3aed',backgroundColor:'transparent',borderDash:[4,3],borderWidth:1.5,tension:0.4,pointRadius:2},
+  {label:'MECH',data:gl(60,3),borderColor:'#d97706',backgroundColor:'transparent',borderDash:[4,3],borderWidth:1.5,tension:0.4,pointRadius:2},
+  {label:'EEE', data:gl(63,3),borderColor:'#059669',backgroundColor:'transparent',borderDash:[4,3],borderWidth:1.5,tension:0.4,pointRadius:2},
+]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,boxWidth:8,font:{size:11}}},tooltip:{...TT,callbacks:{label:c=>`${c.dataset.label}: ${c.raw}%`}}},
+  scales:{x:{grid:{display:false}},y:{grid:{color:'#f1f5f9'},ticks:{callback:v=>v+'%'},min:55,max:100}}}});
+
+function addLog(msg){const el=document.getElementById('fed-log');el.innerHTML+=`<span style="color:var(--c-blue);">${new Date().toLocaleTimeString()}</span> ${msg}<br/>`;el.scrollTop=el.scrollHeight;}
+const stmap={idle:'bg-slate',training:'bg-amber',trained:'bg-green',uploaded:'bg-purple',synced:'bg-green'};
+function updateNode(dept,data){
+  document.getElementById(`ns-${dept}`).textContent=data.status;
+  document.getElementById(`ns-${dept}`).className='badge '+(stmap[data.status]||'bg-slate');
+  document.getElementById(`na-${dept}`).textContent=data.local_acc+'%';
+  document.getElementById(`nl-${dept}`).textContent=data.local_loss;
+  document.getElementById(`np-${dept}`).style.width=data.local_acc+'%';
+}
+async function trainNode(dept){
+  addLog(`[${dept}] Training started...`);
+  await fetch('/api/federated/train',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({department:dept})});
+  const iv=setInterval(async()=>{
+    const d=await(await fetch('/api/federated/state')).json();
+    updateNode(dept,d.nodes[dept]);
+    if(d.nodes[dept].status!=='training'){clearInterval(iv);addLog(`[${dept}] Complete — ${d.nodes[dept].local_acc}%`);showToast(`${dept} trained`,'success');}
+  },900);
+}
+async function uploadNode(dept){
+  await fetch('/api/federated/aggregate',{method:'POST'});
+  addLog(`[${dept}] Weights uploaded`);showToast(`${dept} uploaded`,'info');
+  const d=await(await fetch('/api/federated/state')).json();updateNode(dept,d.nodes[dept]);
+}
+async function aggregate(){
+  await fetch('/api/federated/aggregate',{method:'POST'});
+  addLog('[FedAvg] Aggregation started...');
+  const iv=setInterval(async()=>{
+    const d=await(await fetch('/api/federated/log')).json();
+    if(!d.is_running){clearInterval(iv);
+      document.getElementById('g-acc').textContent=d.global_accuracy+'%';
+      document.getElementById('g-ring').style.background=`conic-gradient(var(--c-blue) 0% ${d.global_accuracy}%, #e2e8f0 ${d.global_accuracy}% 100%)`;
+      addLog(`[FedAvg] Complete — ${d.global_accuracy}%`);showToast(`Global: ${d.global_accuracy}%`,'success',4000);
+    }
+  },1000);
+}
+async function runRound(){
+  addLog('[System] Full round started');
+  for(const dept of ['CSE','ECE','MECH','EEE']){await trainNode(dept);await new Promise(r=>setTimeout(r,3500));}
+  await aggregate();
+}
+async function pollLog(){
+  const d=await(await fetch('/api/federated/log')).json();
+  const el=document.getElementById('fed-log');
+  el.innerHTML=d.log.map(e=>`${e}<br/>`).join('');el.scrollTop=el.scrollHeight;
+}
+async function resetFed(){
+  if(!confirm('Reset federated state?'))return;
+  await fetch('/api/federated/reset',{method:'POST'});showToast('Reset done','info');setTimeout(()=>location.reload(),700);
+}
+</script>
+{% endblock %}

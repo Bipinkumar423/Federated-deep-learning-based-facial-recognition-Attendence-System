@@ -1,0 +1,190 @@
+{% extends "admin/base.html" %}
+{% block title %}Students — FaceAttend{% endblock %}
+{% block page_title %}Student List{% endblock %}
+{% block content %}
+
+<!-- Filters -->
+<div class="card mb-3" style="padding:14px 18px;">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+    <div class="fg" style="flex:1;min-width:120px;margin:0;">
+      <label>Department</label>
+      <select id="f-dept" class="fc" onchange="filterStudents()">
+        <option value="">All Departments</option>
+        {% for d in departments %}<option>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg" style="flex:1;min-width:110px;margin:0;">
+      <label>Slot</label>
+      <select id="f-slot" class="fc" onchange="filterStudents()">
+        <option value="">All Slots</option>
+        {% for s in slots %}<option>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg" style="flex:1;min-width:160px;margin:0;">
+      <label>Subject</label>
+      <select id="f-subject" class="fc" onchange="filterStudents()">
+        <option value="">All Subjects</option>
+        {% for sl,subs in subjects.items() %}{% for sub in subs %}<option>{{ sub }}</option>{% endfor %}{% endfor %}
+      </select>
+    </div>
+    <div class="fg" style="flex:1;min-width:120px;margin:0;">
+      <label>Face Status</label>
+      <select id="f-status" class="fc" onchange="filterStudents()">
+        <option value="">All</option>
+        <option value="1">Registered</option>
+        <option value="0">Pending</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <input id="f-search" class="fc" type="text" placeholder="Search name / roll..." style="width:180px;" oninput="filterStudents()"/>
+      <button class="btn btn-ghost btn-sm" onclick="clearFilters()">Clear</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stats row -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;" class="mb-3">
+  {% set total=students|length %}
+  {% set reg=students|selectattr('registered','equalto',1)|list|length %}
+  {% for dept,color in [('CSE','blue'),('ECE','purple'),('MECH','amber'),('EEE','green')] %}
+  <div class="card" style="padding:14px 16px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <span class="badge bd-{{ dept }}">{{ dept }}</span>
+      <span class="text-xs text-slate">{{ students|selectattr('department','equalto',dept)|selectattr('registered','equalto',1)|list|length }}/{{ students|selectattr('department','equalto',dept)|list|length }}</span>
+    </div>
+    <div style="font-size:22px;font-weight:800;color:var(--c-navy);">{{ students|selectattr('department','equalto',dept)|list|length }}</div>
+    <div class="stat-label">students</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Table -->
+<div class="card">
+  <div class="card-hd">
+    <span class="card-title">
+      All Students
+      <span class="badge bg-slate" id="count-badge">{{ students|length }}</span>
+    </span>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline btn-sm" onclick="exportCSV()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+      </button>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <table id="stbl">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Student</th>
+          <th>Department</th>
+          <th>Slot</th>
+          <th>Subject</th>
+          <th>Face Status</th>
+          <th>Added</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr data-dept="{{ s.department }}" data-slot="{{ s.slot }}" data-subject="{{ s.subject }}"
+            data-status="{{ s.registered }}" data-name="{{ s.name|lower }}" data-roll="{{ s.roll_no|lower }}">
+          <td class="text-mono text-xs text-slate">{{ loop.index }}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:9px;">
+              <div class="avatar" style="background:{{ '#2563eb' if s.department=='CSE' else '#7c3aed' if s.department=='ECE' else '#d97706' if s.department=='MECH' else '#059669' }};">
+                {{ s.name[:2]|upper }}
+              </div>
+              <div>
+                <div style="font-weight:600;font-size:13px;">{{ s.name }}</div>
+                <div class="text-mono text-xs text-slate">{{ s.roll_no }}</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge bd-{{ s.department }}">{{ s.department }}</span></td>
+          <td><span class="badge bg-blue">{{ s.slot }}</span></td>
+          <td class="text-xs" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.subject }}</td>
+          <td>
+            {% if s.registered %}
+            <span class="badge bg-green">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Registered
+            </span>
+            {% else %}
+            <span class="badge bg-amber">Pending</span>
+            {% endif %}
+          </td>
+          <td class="text-xs text-slate text-mono">{{ s.created_at[:10] if s.created_at else '—' }}</td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              {% if not s.registered %}
+              <a href="/fa/capture/{{ s.id }}" target="_blank" class="btn btn-outline btn-sm" title="Capture face">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </a>
+              {% endif %}
+              <button class="btn btn-danger btn-sm btn-icon" onclick="delStudent({{ s.id }},'{{ s.name }}')" title="Delete">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="tbl-empty">No students registered yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterStudents(){
+  const dept=document.getElementById('f-dept').value;
+  const slot=document.getElementById('f-slot').value;
+  const subj=document.getElementById('f-subject').value;
+  const stat=document.getElementById('f-status').value;
+  const q=document.getElementById('f-search').value.toLowerCase();
+  let vis=0;
+  document.querySelectorAll('#stbl tbody tr[data-dept]').forEach(tr=>{
+    const show=(
+      (!dept||tr.dataset.dept===dept)&&
+      (!slot||tr.dataset.slot===slot)&&
+      (!subj||tr.dataset.subject===subj)&&
+      (stat===''||tr.dataset.status===stat)&&
+      (!q||tr.dataset.name.includes(q)||tr.dataset.roll.includes(q))
+    );
+    tr.style.display=show?'':'none';
+    if(show)vis++;
+  });
+  document.getElementById('count-badge').textContent=vis;
+}
+function clearFilters(){
+  ['f-dept','f-slot','f-subject','f-status'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-search').value='';
+  filterStudents();
+}
+async function delStudent(id,name){
+  if(!confirm(`Delete ${name} and all their attendance records?`))return;
+  const r=await fetch(`/api/students/${id}`,{method:'DELETE'});
+  const j=await r.json();
+  if(j.success){showToast(`${name} deleted`,'success');setTimeout(()=>location.reload(),900);}
+  else showToast(j.message,'error');
+}
+function exportCSV(){
+  const rows=[['#','Name','Roll No','Dept','Slot','Subject','Status']];
+  document.querySelectorAll('#stbl tbody tr[data-dept]').forEach((tr,i)=>{
+    if(tr.style.display!=='none'){
+      const cells=[...tr.querySelectorAll('td')];
+      rows.push([i+1,cells[1]?.innerText.trim(),cells[1]?.querySelector('.text-mono')?.innerText||'',
+                 cells[2]?.innerText.trim(),cells[3]?.innerText.trim(),cells[4]?.innerText.trim(),cells[5]?.innerText.trim()]);
+    }
+  });
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='students.csv';a.click();
+  showToast('Exported','success');
+}
+</script>
+{% endblock %}

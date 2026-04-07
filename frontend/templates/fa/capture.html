@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>Face Registration — FaceAttend</title>
+<link rel="stylesheet" href="/static/css/main.css"/>
+<style>body{background:var(--c-bg)}
+@keyframes spin{to{transform:rotate(360deg)}}</style>
+</head>
+<body>
+<div class="cap-page">
+
+  <!-- Header -->
+  <div style="text-align:center;padding:20px 0 8px;">
+    <div class="cap-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>
+    </div>
+    <div style="font-size:20px;font-weight:800;color:var(--c-navy);letter-spacing:-0.3px;">Face Registration</div>
+    <div class="text-slate text-sm" style="margin-top:3px;">FaceAttend — KARE</div>
+  </div>
+
+  <!-- Student info card -->
+  <div class="info-card">
+    <div style="display:flex;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--c-border);">
+      <div class="avatar" style="width:40px;height:40px;font-size:14px;background:{{ '#2563eb' if student.department=='CSE' else '#7c3aed' if student.department=='ECE' else '#d97706' if student.department=='MECH' else '#059669' }};">
+        {{ student.name[:2]|upper }}
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:15px;color:var(--c-navy);">{{ student.name }}</div>
+        <div class="text-mono text-xs text-slate">{{ student.roll_no }}</div>
+      </div>
+    </div>
+    <div class="info-row"><span class="info-k">Dept</span><span class="info-v"><span class="badge bd-{{ student.department }}">{{ student.department }}</span></span></div>
+    <div class="info-row"><span class="info-k">Slot</span><span class="info-v">{{ student.slot }}</span></div>
+    <div class="info-row"><span class="info-k">Subject</span><span class="info-v" style="font-size:12px;">{{ student.subject }}</span></div>
+  </div>
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step-dot on" id="st1">1</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="st2">2</div>
+    <div class="step-line"></div>
+    <div class="step-dot" id="st3">3</div>
+  </div>
+
+  <!-- Instructions -->
+  <div class="alert alert-blue" style="font-size:12px;line-height:1.65;">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    <div><strong>Tips:</strong> Good lighting &middot; Look straight at camera &middot; No glasses/cap &middot; Plain background</div>
+  </div>
+
+  <!-- Step 1: Open camera -->
+  <div id="s-open">
+    <button class="btn btn-success btn-full btn-lg" onclick="openCam()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Open Camera
+    </button>
+  </div>
+
+  <!-- Step 2: Camera live -->
+  <div id="s-cam" style="display:none;">
+    <div class="cap-cam" id="c-frame">
+      <video id="c-vid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+      <div class="cap-oval"></div>
+      <div class="cap-hint" id="c-hint">Align face within oval</div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn btn-primary btn-lg" style="flex:1;" onclick="capture()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
+        Capture Photo
+      </button>
+      <button class="btn btn-ghost" onclick="cancelCam()" style="padding:10px 16px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Step 3: Preview -->
+  <div id="s-prev" style="display:none;">
+    <div class="cap-cam" style="aspect-ratio:3/4;">
+      <img id="p-img" style="width:100%;height:100%;object-fit:cover;"/>
+    </div>
+    <div class="text-slate text-xs" style="text-align:center;margin:8px 0;">Check photo is clear. Retake if blurry or face is cut off.</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary btn-lg" style="flex:1;" id="sub-btn" onclick="submit()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Submit
+      </button>
+      <button class="btn btn-outline" onclick="retake()" style="padding:10px 18px;">Retake</button>
+    </div>
+  </div>
+
+  <div id="s-status" style="font-size:12px;color:var(--c-slate);text-align:center;min-height:18px;margin-top:6px;font-family:var(--mono);"></div>
+
+  <!-- Success -->
+  <div id="s-done" style="display:none;text-align:center;padding:28px 0;">
+    <div style="width:70px;height:70px;background:var(--c-green-lt);border:2px solid var(--c-green-md);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--c-green)" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div style="font-size:18px;font-weight:800;color:var(--c-navy);margin-bottom:8px;">Registered Successfully</div>
+    <div class="text-slate" style="font-size:13px;line-height:1.7;">Your face has been saved securely.<br/>You may close this page.</div>
+    <div style="margin-top:18px;padding:12px 14px;background:var(--c-green-lt);border-radius:var(--r);font-size:11px;color:#065f46;border:1px solid var(--c-green-md);">
+      Your biometric data is protected by Federated Learning — it never leaves this campus system.
+    </div>
+  </div>
+
+</div>
+
+<div id="toast-c"></div>
+<script src="/static/js/main.js"></script>
+<script>
+const SID={{ student.id }};
+let stream=null,blob=null;
+
+function setStep(n){
+  [1,2,3].forEach(i=>{
+    const el=document.getElementById('st'+i);
+    if(i<n){el.className='step-dot done';el.innerHTML='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>';}
+    else if(i===n){el.className='step-dot on';el.textContent=i;}
+    else{el.className='step-dot';el.textContent=i;}
+  });
+}
+function st(msg,col='var(--c-slate)'){const e=document.getElementById('s-status');e.textContent=msg;e.style.color=col;}
+
+async function openCam(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:960}},audio:false});
+    const v=document.getElementById('c-vid');v.srcObject=stream;await v.play();
+    document.getElementById('s-open').style.display='none';
+    document.getElementById('s-cam').style.display='block';
+    setStep(2);st('Camera ready');
+  }catch(e){showToast('Camera access denied. Please allow camera.','error');}
+}
+function capture(){
+  const v=document.getElementById('c-vid');
+  const c=document.createElement('canvas');c.width=v.videoWidth||640;c.height=v.videoHeight||480;
+  c.getContext('2d').drawImage(v,0,0);
+  c.toBlob(b=>{
+    blob=b;
+    document.getElementById('p-img').src=URL.createObjectURL(b);
+    document.getElementById('s-cam').style.display='none';
+    document.getElementById('s-prev').style.display='block';
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    setStep(3);st('Review your photo');
+  },'image/jpeg',0.93);
+}
+function cancelCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  document.getElementById('s-cam').style.display='none';
+  document.getElementById('s-open').style.display='block';
+  setStep(1);st('');
+}
+function retake(){
+  document.getElementById('s-prev').style.display='none';
+  blob=null;openCam();
+}
+async function submit(){
+  if(!blob)return;
+  const btn=document.getElementById('sub-btn');
+  btn.disabled=true;
+  btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="animation:spin 1s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Uploading...';
+  st('Uploading photo and detecting face...','var(--c-blue)');
+
+  // Timeout: if server takes >30s, show error
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(), 30000);
+
+  const form=new FormData();
+  form.append('photo',blob,'face.jpg');
+  try{
+    const res=await fetch(`/api/students/${SID}/upload_face`,{
+      method:'POST', body:form, signal:controller.signal
+    });
+    clearTimeout(timeout);
+
+    let j;
+    try{ j=await res.json(); }
+    catch(e){ j={success:false,message:'Server returned invalid response. Check terminal for errors.'}; }
+
+    if(j.success){
+      document.getElementById('s-prev').style.display='none';
+      document.getElementById('s-status').style.display='none';
+      document.getElementById('s-done').style.display='block';
+    }else{
+      // Show full error message with line breaks
+      const msgs=j.message.split('\n');
+      const errEl=document.getElementById('s-status');
+      errEl.innerHTML=msgs.map((m,i)=>i===0?`<strong>${m}</strong>`:m).join('<br/>');
+      errEl.style.color='var(--c-red)';
+      btn.disabled=false;
+      btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>Submit';
+    }
+  }catch(e){
+    clearTimeout(timeout);
+    if(e.name==='AbortError'){
+      st('Request timed out. Server may be busy — please try again.','var(--c-red)');
+    }else{
+      st('Network error: '+e.message,'var(--c-red)');
+    }
+    btn.disabled=false;
+    btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>Submit';
+  }
+}
+</script>
+</body>
+</html>

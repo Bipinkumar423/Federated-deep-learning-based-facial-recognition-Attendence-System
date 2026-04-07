@@ -1,0 +1,122 @@
+{% extends "fa/base.html" %}
+{% block title %}Overview — FaceAttend FA{% endblock %}
+{% block page_title %}Student Overview{% endblock %}
+{% block content %}
+{% set total=students|length %}
+{% set reg=students|selectattr('registered','equalto',1)|list|length %}
+
+<div class="stat-row" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+  <div class="stat">
+    <div class="stat-top">
+      <div class="stat-ico blue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </div>
+      <span class="badge bg-blue">Total</span>
+    </div>
+    <div class="stat-val">{{ total }}</div>
+    <div class="stat-label">Students</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top">
+      <div class="stat-ico green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </div>
+      <span class="badge bg-green">{{ ((reg/total*100)|round(0)|int if total else 0) }}%</span>
+    </div>
+    <div class="stat-val">{{ reg }}</div>
+    <div class="stat-label">Face Registered</div>
+    <div class="stat-bar"><div class="stat-bar-f" data-w="{{ (reg/total*100)|round(0)|int if total else 0 }}" style="background:var(--c-green);width:0;"></div></div>
+  </div>
+  <div class="stat">
+    <div class="stat-top">
+      <div class="stat-ico amber">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <span class="badge bg-amber">Pending</span>
+    </div>
+    <div class="stat-val">{{ total - reg }}</div>
+    <div class="stat-label">Awaiting Face</div>
+    <div class="stat-bar"><div class="stat-bar-f" data-w="{{ ((total-reg)/total*100)|round(0)|int if total else 0 }}" style="background:var(--c-amber);width:0;"></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-hd">
+    <span class="card-title">All Students <span class="badge bg-slate">{{ total }}</span></span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input id="srch" class="fc" type="text" placeholder="Search..." style="width:160px;" oninput="filterTbl()"/>
+      <a href="/fa/register" class="btn btn-success btn-sm">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Student
+      </a>
+    </div>
+  </div>
+  {% if students %}
+  <div class="tbl-wrap">
+    <table id="stbl">
+      <thead>
+        <tr><th>Student</th><th>Dept / Slot</th><th>Subject</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for s in students %}
+        <tr data-name="{{ s.name|lower }}" data-roll="{{ s.roll_no|lower }}">
+          <td>
+            <div style="display:flex;align-items:center;gap:9px;">
+              <div class="avatar" style="background:{{ '#2563eb' if s.department=='CSE' else '#7c3aed' if s.department=='ECE' else '#d97706' if s.department=='MECH' else '#059669' }};">
+                {{ s.name[:2]|upper }}
+              </div>
+              <div>
+                <div style="font-weight:600;font-size:13px;">{{ s.name }}</div>
+                <div class="text-mono text-xs text-slate">{{ s.roll_no }}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="badge bd-{{ s.department }}">{{ s.department }}</span>
+            <span class="badge bg-blue" style="margin-left:4px;">{{ s.slot }}</span>
+          </td>
+          <td class="text-xs text-slate" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.subject }}</td>
+          <td>
+            {% if s.registered %}
+            <span class="badge bg-green">
+              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+              Registered
+            </span>
+            {% else %}
+            <span class="badge bg-amber">Pending</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if not s.registered %}
+            <a href="/fa/capture/{{ s.id }}" target="_blank" class="btn btn-outline btn-sm">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Capture
+            </a>
+            {% else %}
+            <span class="text-xs text-slate">Done</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <svg class="empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <div class="empty-txt">No students added yet</div>
+    <a href="/fa/register" class="btn btn-success btn-sm mt-2">Add First Student</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function filterTbl(){
+  const q=document.getElementById('srch').value.toLowerCase();
+  document.querySelectorAll('#stbl tbody tr').forEach(tr=>{
+    tr.style.display=(!q||(tr.dataset.name||'').includes(q)||(tr.dataset.roll||'').includes(q))?'':'none';
+  });
+}
+</script>
+{% endblock %}

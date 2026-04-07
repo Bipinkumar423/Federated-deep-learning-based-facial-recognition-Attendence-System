@@ -1,0 +1,213 @@
+{% extends "fa/base.html" %}
+{% block title %}Add Student — FaceAttend{% endblock %}
+{% block page_title %}Register New Student{% endblock %}
+{% block content %}
+<div style="max-width:700px;">
+
+  <!-- Step 1: Student details -->
+  <div class="card card-t green mb-3" id="step1-card">
+    <div class="card-title" style="margin-bottom:16px;">Student Details</div>
+    <div class="form-row">
+      <div class="fg"><label>Full Name</label><input id="s-name" class="fc" placeholder="e.g. Arjun Sharma"/></div>
+      <div class="fg"><label>Roll Number</label><input id="s-roll" class="fc" placeholder="e.g. CSE2021001"/></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Department</label>
+        <select id="s-dept" class="fc">
+          <option value="">Select Department</option>
+          {% for d in departments %}<option>{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="fg"><label>Slot</label>
+        <select id="s-slot" class="fc">
+          <option value="">Select Slot</option>
+          {% for s in slots %}<option>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="fg"><label>Subject</label>
+      <select id="s-subj" class="fc"><option value="">Select Slot First</option></select>
+    </div>
+    <button class="btn btn-success btn-full btn-lg" id="add-btn" onclick="addStudent()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Student &amp; Capture Face
+    </button>
+  </div>
+
+  <!-- Step 2: Face capture (shown after student added) -->
+  <div id="step2-card" style="display:none;">
+    <div class="card card-t blue">
+      <div class="card-title" style="margin-bottom:4px;" id="cap-heading">Capture Face Photo</div>
+      <div class="text-slate text-sm mb-3" id="cap-sub">Student added successfully. Now capture their face photo.</div>
+
+      <!-- Share link -->
+      <div style="background:var(--c-bg);border:1px solid var(--c-border);border-radius:var(--r-lg);padding:14px;margin-bottom:16px;">
+        <div style="font-size:11px;font-weight:700;color:var(--c-navy3);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Share with student (mobile)</div>
+        <div style="display:flex;gap:7px;align-items:center;">
+          <input id="cap-link" class="fc" readonly style="font-family:var(--mono);font-size:11px;flex:1;background:#fff;"/>
+          <button class="btn btn-outline btn-sm" onclick="copyLink()">Copy</button>
+          <a id="cap-open" href="#" target="_blank" class="btn btn-primary btn-sm">Open</a>
+        </div>
+        <div class="fc-hint">Student opens this on their phone, takes a selfie, submits. Or use webcam below.</div>
+      </div>
+
+      <div class="divider" style="margin:12px 0;"><span style="background:#fff;padding:0 12px;color:var(--c-slate);font-size:12px;position:relative;top:-1px;">OR capture here</span></div>
+
+      <!-- Camera -->
+      <div id="cam-area">
+        <div class="cap-cam" id="cam-frame" style="aspect-ratio:4/3;background:#0a0f1e;">
+          <video id="reg-vid" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:none;"></video>
+          <div id="cam-ph" style="width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:rgba(255,255,255,0.2);">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <div style="font-size:12px;">Click below to open camera</div>
+          </div>
+          <div class="cap-oval" id="face-oval" style="display:none;"></div>
+          <div class="cap-hint" id="cam-hint" style="display:none;">Align face within oval</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button class="btn btn-success btn-lg" style="flex:1;" id="cam-btn" onclick="handleCam()">Open Camera</button>
+          <button class="btn btn-ghost btn-sm btn-icon" id="retake-btn" onclick="retake()" style="display:none;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div id="prev-area" style="display:none;">
+        <div class="cap-cam" style="aspect-ratio:4/3;">
+          <img id="prev-img" style="width:100%;height:100%;object-fit:cover;"/>
+        </div>
+        <div class="text-slate text-sm" style="text-align:center;margin:8px 0;">Review photo — submit if face is clear, retake if blurry or dark.</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary btn-lg" style="flex:1;" id="sub-btn" onclick="submitFace()">Submit Registration</button>
+          <button class="btn btn-ghost" onclick="retake()" style="padding:10px 16px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="st-msg" style="font-size:12px;color:var(--c-slate);text-align:center;min-height:18px;margin-top:8px;font-family:var(--mono);"></div>
+    </div>
+  </div>
+
+  <!-- Success -->
+  <div id="success-card" style="display:none;">
+    <div class="card" style="text-align:center;padding:48px 32px;">
+      <div style="width:64px;height:64px;background:var(--c-green-lt);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 18px;">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--c-green)" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div style="font-size:20px;font-weight:800;color:var(--c-navy);margin-bottom:8px;" id="success-name">Registration Complete</div>
+      <div class="text-slate" style="font-size:13px;line-height:1.7;max-width:320px;margin:0 auto 24px;" id="success-msg">Face registered successfully. The student can now be marked present during live attendance sessions.</div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <a href="/fa" class="btn btn-outline">Back to Overview</a>
+        <a href="/fa/register" class="btn btn-success">Add Another Student</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const SUBJECTS={{ subjects|tojson }};
+bindSlotSubject(document.getElementById('s-slot'),document.getElementById('s-subj'),SUBJECTS);
+
+let sid=null, camStream=null, blob=null, camOn=false;
+
+async function addStudent(){
+  const d={name:document.getElementById('s-name').value.trim(),
+            roll_no:document.getElementById('s-roll').value.trim(),
+            department:document.getElementById('s-dept').value,
+            slot:document.getElementById('s-slot').value,
+            subject:document.getElementById('s-subj').value};
+  for(const[k,v]of Object.entries(d)){if(!v){showToast(`Fill in: ${k}`,'error');return;}}
+  const btn=document.getElementById('add-btn');
+  btn.disabled=true;btn.textContent='Adding...';
+  const res=await fetch('/api/students',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  const j=await res.json();
+  if(!j.success){showToast(j.message,'error');btn.disabled=false;btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add Student &amp; Capture Face';return;}
+  sid=j.student_id;
+  document.getElementById('cap-link').value=j.capture_url;
+  document.getElementById('cap-open').href=j.capture_url;
+  document.getElementById('cap-heading').textContent=`Capture Face — ${d.name}`;
+  document.getElementById('step1-card').style.opacity='0.5';
+  document.getElementById('step2-card').style.display='block';
+  document.getElementById('step2-card').scrollIntoView({behavior:'smooth',block:'start'});
+  showToast(`${d.name} added. Now capture face.`,'success');
+}
+function copyLink(){
+  navigator.clipboard.writeText(document.getElementById('cap-link').value);
+  showToast('Link copied','success',1500);
+}
+async function handleCam(){
+  if(!camOn){await openCam();}
+  else{capturePhoto();}
+}
+async function openCam(){
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720},height:{ideal:960}},audio:false});
+    const v=document.getElementById('reg-vid');v.srcObject=camStream;await v.play();
+    v.style.display='block';
+    document.getElementById('cam-ph').style.display='none';
+    document.getElementById('face-oval').style.display='block';
+    document.getElementById('cam-hint').style.display='block';
+    camOn=true;
+    document.getElementById('cam-btn').textContent='Capture Photo';
+    document.getElementById('cam-btn').className='btn btn-primary btn-lg';
+    document.getElementById('retake-btn').style.display='none';
+    setStatus('Camera ready — align face within oval');
+  }catch(e){showToast('Camera access denied','error');}
+}
+function capturePhoto(){
+  const v=document.getElementById('reg-vid');
+  const c=document.createElement('canvas');c.width=v.videoWidth||640;c.height=v.videoHeight||480;
+  c.getContext('2d').drawImage(v,0,0);
+  c.toBlob(b=>{
+    blob=b;
+    document.getElementById('prev-img').src=URL.createObjectURL(b);
+    document.getElementById('cam-area').style.display='none';
+    document.getElementById('prev-area').style.display='block';
+    if(camStream)camStream.getTracks().forEach(t=>t.stop());
+    camOn=false;setStatus('Review and submit, or retake');
+  },'image/jpeg',0.93);
+}
+function retake(){
+  document.getElementById('prev-area').style.display='none';
+  document.getElementById('cam-area').style.display='block';
+  document.getElementById('cam-btn').textContent='Open Camera';
+  document.getElementById('cam-btn').className='btn btn-success btn-lg';
+  document.getElementById('reg-vid').style.display='none';
+  document.getElementById('cam-ph').style.display='flex';
+  document.getElementById('face-oval').style.display='none';
+  document.getElementById('cam-hint').style.display='none';
+  blob=null;camOn=false;setStatus('');
+}
+async function submitFace(){
+  if(!blob||!sid)return;
+  const btn=document.getElementById('sub-btn');
+  btn.disabled=true; btn.textContent='Uploading...';
+  setStatus('Uploading and detecting face...');
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),30000);
+  const form=new FormData(); form.append('photo',blob,'face.jpg');
+  try{
+    const res=await fetch(`/api/students/${sid}/upload_face`,{method:'POST',body:form,signal:controller.signal});
+    clearTimeout(timeout);
+    let j; try{ j=await res.json(); }catch(e){ j={success:false,message:'Server error — check terminal.'}; }
+    if(j.success){
+      document.getElementById('step2-card').style.display='none';
+      document.getElementById('success-card').style.display='block';
+      document.getElementById('success-card').scrollIntoView({behavior:'smooth',block:'start'});
+    }else{
+      setStatus(j.message);
+      btn.disabled=false; btn.textContent='Submit Registration';
+    }
+  }catch(e){
+    clearTimeout(timeout);
+    setStatus(e.name==='AbortError'?'Timed out — check server terminal.':'Error: '+e.message);
+    btn.disabled=false; btn.textContent='Submit Registration';
+  }
+}
+function setStatus(m){document.getElementById('st-msg').textContent=m;}
+</script>
+{% endblock %}

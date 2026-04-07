@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Sign In — FaceAttend</title>
+<link rel="stylesheet" href="/static/css/main.css"/>
+</head>
+<body>
+<div class="lp">
+  <!-- Left panel -->
+  <div class="lp-left">
+    <div>
+      <div class="lp-logo">
+        <div class="lp-logo-mark"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg></div>
+        <span class="lp-logo-name">FaceAttend</span>
+      </div>
+      <h1 class="lp-headline">AI-Powered<br/><em>Attendance</em><br/>System</h1>
+      <p class="lp-desc">Automated, privacy-preserving attendance powered by Federated Deep Learning and real-time face recognition.</p>
+      <div class="lp-features">
+        <div class="lp-feat"><div class="lp-feat-dot"></div><span class="lp-feat-text">Real-time multi-face recognition from IP or laptop camera</span></div>
+        <div class="lp-feat"><div class="lp-feat-dot"></div><span class="lp-feat-text">Federated Learning — face images never leave the department</span></div>
+        <div class="lp-feat"><div class="lp-feat-dot"></div><span class="lp-feat-text">Department, slot and subject-wise attendance tracking</span></div>
+        <div class="lp-feat"><div class="lp-feat-dot"></div><span class="lp-feat-text">Dual role system — Admin and Faculty Assistant</span></div>
+      </div>
+    </div>
+    <div class="lp-bottom">Kalasalingam Academy of Research and Education &copy; 2025</div>
+  </div>
+
+  <!-- Right: Login -->
+  <div class="lp-right">
+    <div class="lp-card">
+      <div class="lp-card-title">Welcome back</div>
+      <div class="lp-card-sub">Sign in to your account to continue</div>
+
+      <div class="role-switcher">
+        <button class="role-btn on" id="tab-admin" onclick="setRole('admin')">Administration</button>
+        <button class="role-btn" id="tab-fa"    onclick="setRole('fa')">Faculty Assistant</button>
+      </div>
+
+      <div class="role-info admin" id="role-info">
+        <strong>Admin access:</strong> Live Attendance, Reports, Federated AI, User Management, Student List
+      </div>
+
+      <form onsubmit="doLogin(event)">
+        <div class="fg">
+          <label>Username</label>
+          <input id="un" class="fc" type="text" placeholder="Enter your username" autocomplete="username" required/>
+        </div>
+        <div class="fg" style="margin-bottom:6px;">
+          <label>Password</label>
+          <div style="position:relative;">
+            <input id="pw" class="fc" type="password" placeholder="Enter your password" autocomplete="current-password" required style="padding-right:42px;"/>
+            <button type="button" onclick="document.getElementById('pw').type=document.getElementById('pw').type==='password'?'text':'password'" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--c-slate);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="err" style="display:none;margin-bottom:14px;" class="alert alert-red">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <span id="err-msg"></span>
+        </div>
+
+        <button type="submit" class="btn btn-dark btn-full btn-lg" id="login-btn" style="margin-top:8px;">
+          Sign In
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      </form>
+
+      <div class="lp-hint">
+        Default &nbsp;Admin: <code>admin / admin123</code> &nbsp;&middot;&nbsp; FA: <code>fa1 / fa123</code>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-c"></div>
+<script src="/static/js/main.js"></script>
+<script>
+let role='admin';
+function setRole(r){
+  role=r;
+  document.querySelectorAll('.role-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('tab-'+r).classList.add('on');
+  const el=document.getElementById('role-info');
+  if(r==='admin'){
+    el.className='role-info admin';
+    el.innerHTML='<strong>Admin access:</strong> Live Attendance, Reports, Federated AI, User Management, Student List';
+  } else {
+    el.className='role-info fa';
+    el.innerHTML='<strong>FA access:</strong> Register students and capture their face photos for the system';
+  }
+}
+async function doLogin(e){
+  e.preventDefault();
+  const btn=document.getElementById('login-btn');
+  btn.disabled=true; btn.textContent='Signing in...';
+  document.getElementById('err').style.display='none';
+  const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:document.getElementById('un').value.trim(),password:document.getElementById('pw').value})});
+  const d=await res.json();
+  if(d.success){ window.location.href=d.redirect; }
+  else{
+    document.getElementById('err').style.display='flex';
+    document.getElementById('err-msg').textContent=d.message||'Invalid credentials';
+    btn.disabled=false; btn.textContent='Sign In';
+    btn.innerHTML='Sign In <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+  }
+}
+</script>
+</body>
+</html>

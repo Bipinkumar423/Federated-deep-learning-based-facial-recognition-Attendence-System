@@ -1,0 +1,1 @@
+# Live Attendance CLI module

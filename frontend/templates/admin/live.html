@@ -1,0 +1,490 @@
+{% extends "admin/base.html" %}
+{% block title %}Live Attendance — FaceAttend{% endblock %}
+{% block page_title %}Live Attendance{% endblock %}
+{% block content %}
+<div style="display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start;">
+
+<!-- LEFT PANEL -->
+<div style="display:flex;flex-direction:column;gap:14px;">
+
+  <!-- Session setup -->
+  <div class="card card-t navy">
+    <div class="card-title" style="margin-bottom:16px;">Session Setup</div>
+    <div class="fg">
+      <label>Department</label>
+      <select id="att-dept" class="fc" onchange="lookupCam()">
+        <option value="">Select Department</option>
+        {% for d in departments %}<option>{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg">
+      <label>Slot</label>
+      <select id="att-slot" class="fc" onchange="lookupCam()">
+        <option value="">Select Slot</option>
+        {% for s in slots %}<option>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="fg">
+      <label>Subject</label>
+      <select id="att-subj" class="fc" onchange="lookupCam()">
+        <option value="">Select Slot First</option>
+      </select>
+    </div>
+
+    <!-- IP Camera -->
+    <div class="fg">
+      <label>IP Camera URL
+        <span class="text-slate fw-normal text-xs" style="font-weight:400;text-transform:none;letter-spacing:0;"> — optional</span>
+      </label>
+      <div style="display:flex;gap:7px;">
+        <input id="cam-url" class="fc" type="url" placeholder="http://192.168.x.x:8080/video" style="font-family:var(--mono);font-size:11px;flex:1;"/>
+        <button class="btn btn-outline btn-sm" onclick="testCam()">Test</button>
+      </div>
+      <div class="fc-hint">Android: IP Webcam app &rarr; Start Server &rarr; copy URL &rarr; paste above</div>
+      <div id="cam-saved" style="display:none;margin-top:6px;" class="alert alert-green text-xs">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="cam-saved-txt"></span>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:7px;margin-bottom:8px;">
+      <input id="cam-label" class="fc" placeholder="Camera label" style="flex:1;"/>
+      <button class="btn btn-outline btn-sm" onclick="saveCam()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Save
+      </button>
+    </div>
+
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-success" style="flex:1;" id="start-btn" onclick="startSession()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start
+      </button>
+      <button class="btn btn-danger" id="stop-btn" disabled onclick="stopSession()" style="padding:9px 16px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="card" id="status-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <span class="card-title" style="margin:0;">Session Status</span>
+      <span class="badge bg-slate" id="s-badge">Idle</span>
+    </div>
+    <div id="s-meta" style="display:none;flex-wrap:wrap;gap:5px;margin-bottom:12px;"></div>
+
+    <!-- Perf -->
+    <div id="perf-row" style="display:none;gap:8px;margin-bottom:12px;">
+      {% for id,lbl in [('fps-v','FPS'),('lat-v','ms'),('face-v','Faces')] %}
+      <div style="flex:1;text-align:center;background:var(--c-bg);border-radius:var(--r);padding:8px;">
+        <div style="font-size:18px;font-weight:800;color:var(--c-navy);" id="{{ id }}">—</div>
+        <div style="font-size:9px;color:var(--c-slate);text-transform:uppercase;letter-spacing:0.5px;font-weight:600;margin-top:1px;">{{ lbl }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="present-sec" style="display:none;">
+      <div style="font-size:10px;font-weight:700;color:var(--c-slate);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Present</div>
+      <div style="display:flex;align-items:baseline;gap:6px;">
+        <span style="font-size:32px;font-weight:800;color:var(--c-green);" id="p-count">0</span>
+        <span class="text-slate text-sm">students</span>
+      </div>
+      <div class="chips" id="chip-list"></div>
+    </div>
+    <div id="idle-hint" style="text-align:center;padding:18px 0;color:var(--c-slate);font-size:12px;">Configure and start a session</div>
+  </div>
+
+  <!-- Today's log -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-title" style="margin:0;">Today's Log</span>
+      <button class="btn btn-ghost btn-sm" onclick="refreshLog()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      </button>
+    </div>
+    <div class="tbl-wrap" style="max-height:240px;overflow-y:auto;">
+      <table>
+        <thead><tr><th>Student</th><th>Time</th></tr></thead>
+        <tbody id="today-log"><tr><td colspan="2" class="tbl-empty" style="padding:16px;">No records</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div><!-- /left -->
+
+<!-- RIGHT: Camera -->
+<div class="card" style="padding:0;overflow:hidden;position:sticky;top:74px;">
+  <div style="padding:12px 16px;border-bottom:1px solid var(--c-border);display:flex;align-items:center;justify-content:space-between;background:var(--c-bg);">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-weight:700;font-size:13px;color:var(--c-navy);">Camera Feed</span>
+      <span class="badge bg-slate" id="cam-badge">Off</span>
+    </div>
+    <div style="display:flex;gap:7px;align-items:center;">
+      <select id="cam-sel" class="fc" style="width:150px;height:30px;padding:3px 9px;font-size:11px;" onchange="switchCam()"></select>
+      <button class="btn btn-ghost btn-sm btn-icon" id="flip-btn" onclick="flipCam()" style="display:none;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="vid-box" id="vid-box" style="border-radius:0;border:none;">
+    <video id="v-live" autoplay playsinline muted style="width:100%;min-height:360px;display:block;object-fit:cover;transform:scaleX(-1);"></video>
+    <!-- IP camera live feed (shown instead of <video> when IP cam URL is set) -->
+    <img id="ip-cam-img" style="width:100%;min-height:360px;display:none;object-fit:cover;" alt="IP Camera Feed"/>
+    <canvas id="v-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;"></canvas>
+    <div id="v-ph" class="vid-placeholder" style="position:absolute;inset:0;">
+      <svg class="vid-ph-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      <div class="vid-ph-txt">Camera starts with session</div>
+    </div>
+    <div id="v-hud" class="vid-hud" style="display:none;">
+      <div class="hud-live"><div class="hud-dot"></div>LIVE</div>
+      <div class="hud-count" id="v-count">0 present</div>
+    </div>
+    <div id="v-bar" class="vid-bar" style="display:none;">
+      <span id="v-bar-label"></span><span id="v-timer"></span>
+    </div>
+  </div>
+
+  <div class="vid-footer">
+    <span>
+      <span style="color:var(--c-green);font-weight:700;">—</span> Recognised &nbsp;
+      <span style="color:var(--c-red);font-weight:700;">—</span> Unknown
+    </span>
+    <span class="text-mono" style="font-size:10px;">Multi-face &middot; Anti-proxy &middot; Live frames only</span>
+  </div>
+</div><!-- /right -->
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const SUBJECTS={{ subjects|tojson }};
+bindSlotSubject(document.getElementById('att-slot'),document.getElementById('att-subj'),SUBJECTS);
+
+let stream=null,active=false,present=new Set();
+let procIv=null,pollIv=null,timerIv=null,fpsIv=null,ipRefreshIv=null;
+let t0sess=null,frames=0,lastFpsT=Date.now(),flipped=true,pending=false;
+const PROC=400; // ms between server calls — faster
+
+// ── Camera setup ─────────────────────────────────────────────────────────
+async function initCam(deviceId){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  const camUrl=document.getElementById('cam-url').value.trim();
+  const vid=document.getElementById('v-live');
+  if(camUrl){
+    // IP camera mode — show live feed via rapid shot.jpg polling
+    vid.srcObject=null;vid.style.display='none';
+    document.getElementById('v-ph').style.display='none';
+    const imgEl=document.getElementById('ip-cam-img');
+    imgEl.style.display='block';
+
+    // Build shot.jpg URL from whatever user entered
+    let base=camUrl.replace(/\/+$/, '').replace(/\/(video|shot\.jpg|mjpeg|stream).*$/i,'');
+    const shotUrl=base+'/shot.jpg';
+
+    // Rapid polling: update <img> src every 150ms so it looks like live video
+    let shotOk=false;
+    function refreshShot(){
+      if(!active)return;
+      const url=shotUrl+'?_t='+Date.now();
+      const tmp=new Image();
+      tmp.onload=()=>{imgEl.src=url;shotOk=true;};
+      tmp.onerror=()=>{
+        if(!shotOk){
+          imgEl.style.display='none';
+          document.getElementById('v-ph').style.display='flex';
+          document.getElementById('v-ph').innerHTML=`<svg class="vid-ph-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg><div class="vid-ph-txt" style="color:#f87171;">Cannot reach IP camera</div><div style="font-size:10px;color:rgba(255,255,255,0.35);margin-top:4px;font-family:var(--mono);">${shotUrl}</div>`;
+        }
+      };
+      tmp.src=url;
+    }
+    refreshShot();
+    ipRefreshIv=setInterval(refreshShot,150);
+
+    document.getElementById('flip-btn').style.display='none';
+    document.getElementById('cam-badge').className='badge bg-blue';
+    document.getElementById('cam-badge').textContent='IP Cam';
+    return true;
+  }
+  // No URL — start laptop webcam
+  try{
+    // Show loading state
+    document.getElementById('v-ph').style.display='flex';
+    document.getElementById('v-ph').innerHTML='<svg class="vid-ph-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><div class="vid-ph-txt">Starting webcam...</div>';
+    const devs=await navigator.mediaDevices.enumerateDevices();
+    const cams=devs.filter(d=>d.kind==='videoinput');
+    const sel=document.getElementById('cam-sel');
+    sel.innerHTML=cams.map((c,i)=>`<option value="${c.deviceId}">${c.label||'Camera '+(i+1)}</option>`).join('');
+    if(deviceId){
+      const opt=sel.querySelector(`option[value="${deviceId}"]`);
+      if(opt) opt.selected=true;
+    }
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30},
+             ...(deviceId?{deviceId:{exact:deviceId}}:{})},audio:false});
+    vid.srcObject=stream;vid.style.display='block';
+    await vid.play();
+    await new Promise(res=>{
+      if(vid.readyState>=2){res();}
+      else{vid.onloadedmetadata=()=>res();}
+    });
+    const c=document.getElementById('v-canvas');
+    c.width=vid.videoWidth;c.height=vid.videoHeight;
+    document.getElementById('v-ph').style.display='none';
+    document.getElementById('flip-btn').style.display='inline-flex';
+    document.getElementById('cam-badge').className='badge bg-green';
+    document.getElementById('cam-badge').textContent='Webcam';
+    return true;
+  }catch(e){
+    showToast('Webcam access denied or not found. Please allow camera access.','error',5000);
+    document.getElementById('v-ph').innerHTML='<svg class="vid-ph-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><div class="vid-ph-txt" style="color:#f87171;">Webcam access denied</div>';
+    return false;
+  }
+}
+function switchCam(){initCam(document.getElementById('cam-sel').value);}
+function flipCam(){
+  flipped=!flipped;
+  ['v-live','v-canvas'].forEach(id=>document.getElementById(id).style.transform=flipped?'scaleX(-1)':'scaleX(1)');
+}
+
+async function testCam(){
+  const url=document.getElementById('cam-url').value.trim();
+  if(!url){showToast('Enter a URL first','warn');return;}
+  showToast('Testing connection...','info',2000);
+  try{
+    const r=await fetch(`/api/camera_proxy?url=${encodeURIComponent(url)}`,{method:'GET',signal:AbortSignal.timeout(4000)});
+    if(r.ok){showToast('Camera connected!','success');}
+    else{showToast('Cannot reach camera. Check URL and WiFi.','error');}
+  }catch(e){showToast('Cannot reach camera. Check URL and WiFi.','error');}
+}
+
+async function lookupCam(){
+  const dept=document.getElementById('att-dept').value;
+  const slot=document.getElementById('att-slot').value;
+  const subj=document.getElementById('att-subj').value;
+  if(!dept||!slot||!subj)return;
+  const r=await fetch(`/api/cameras/lookup?department=${dept}&slot=${slot}&subject=${encodeURIComponent(subj)}`);
+  const cam=await r.json();
+  if(cam.url){
+    document.getElementById('cam-url').value=cam.url;
+    document.getElementById('cam-label').value=cam.label||'';
+    document.getElementById('cam-saved').style.display='flex';
+    document.getElementById('cam-saved-txt').textContent=`Saved: ${cam.label||cam.url}`;
+  }else{
+    document.getElementById('cam-url').value='';
+    document.getElementById('cam-saved').style.display='none';
+  }
+}
+async function saveCam(){
+  const dept=document.getElementById('att-dept').value;
+  const slot=document.getElementById('att-slot').value;
+  const subj=document.getElementById('att-subj').value;
+  const url=document.getElementById('cam-url').value.trim();
+  const label=document.getElementById('cam-label').value.trim()||'IP Camera';
+  if(!dept||!slot||!subj){showToast('Select dept/slot/subject first','warn');return;}
+  if(!url){showToast('Enter camera URL first','warn');return;}
+  await fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({label,department:dept,slot,subject:subj,url})});
+  document.getElementById('cam-saved').style.display='flex';
+  document.getElementById('cam-saved-txt').textContent=`Saved: ${label}`;
+  showToast('Camera URL saved','success');
+}
+
+// ── Session ───────────────────────────────────────────────────────────────
+async function startSession(){
+  const dept=document.getElementById('att-dept').value;
+  const slot=document.getElementById('att-slot').value;
+  const subj=document.getElementById('att-subj').value;
+  const camUrl=document.getElementById('cam-url').value.trim();
+  if(!dept||!slot||!subj){showToast('Select all fields','error');return;}
+  document.getElementById('start-btn').disabled=true;
+  document.getElementById('start-btn').innerHTML='Starting...';
+  const ok=await initCam();
+  if(!ok&&!camUrl){document.getElementById('start-btn').disabled=false;document.getElementById('start-btn').innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>Start';return;}
+  const res=await fetch('/api/attendance/start',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({department:dept,slot,subject:subj,camera_url:camUrl})});
+  const json=await res.json();
+  if(!json.success){showToast(json.message,'error');document.getElementById('start-btn').disabled=false;return;}
+  active=true;present.clear();t0sess=Date.now();
+  // UI
+  document.getElementById('stop-btn').disabled=false;
+  document.getElementById('start-btn').innerHTML='Running...';
+  document.getElementById('cam-badge').className='badge bg-green';
+  document.getElementById('cam-badge').textContent='Live';
+  document.getElementById('v-hud').style.display='flex';
+  document.getElementById('v-bar').style.display='flex';
+  document.getElementById('v-bar-label').textContent=`${dept} · ${slot} · ${subj}`;
+  document.getElementById('s-meta').style.display='flex';
+  document.getElementById('s-meta').innerHTML=`<span class="badge bd-${dept}">${dept}</span><span class="badge bg-blue">${slot}</span><span class="badge bg-slate">${subj}</span><span class="badge bg-green">${json.total_students} students</span>`;
+  document.getElementById('s-badge').className='badge bg-green';
+  document.getElementById('s-badge').textContent='Live';
+  document.getElementById('perf-row').style.display='flex';
+  document.getElementById('present-sec').style.display='block';
+  document.getElementById('idle-hint').style.display='none';
+  procIv=setInterval(processFrame,PROC);
+  pollIv=setInterval(pollStatus,4000);
+  timerIv=setInterval(()=>{
+    const s=Math.floor((Date.now()-t0sess)/1000);
+    document.getElementById('v-timer').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  },1000);
+  fpsIv=setInterval(()=>{
+    const dt=(Date.now()-lastFpsT)/1000;
+    document.getElementById('fps-v').textContent=Math.min(Math.round(frames/Math.max(dt,0.5)),60)||'—';
+    frames=0;lastFpsT=Date.now();
+  },1000);
+  (function tick(){if(!active)return;frames++;requestAnimationFrame(tick);})();
+  showToast(`Session started — ${json.total_students} students loaded`,'success',3000);
+}
+
+async function stopSession(){
+  active=false;
+  [procIv,pollIv,timerIv,fpsIv,ipRefreshIv].forEach(clearInterval);
+  ipRefreshIv=null;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  const vid=document.getElementById('v-live');
+  vid.srcObject=null;vid.style.display='none';
+  const ipImg=document.getElementById('ip-cam-img');
+  ipImg.src='';ipImg.style.display='none';
+  document.getElementById('v-ph').style.display='flex';
+  document.getElementById('v-ph').innerHTML='<svg class="vid-ph-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><div class="vid-ph-txt">Session ended</div>';
+  document.getElementById('v-canvas').getContext('2d').clearRect(0,0,9999,9999);
+  await fetch('/api/attendance/stop',{method:'POST'});
+  document.getElementById('start-btn').disabled=false;
+  document.getElementById('start-btn').innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>Start';
+  document.getElementById('stop-btn').disabled=true;
+  document.getElementById('cam-badge').className='badge bg-slate';
+  document.getElementById('cam-badge').textContent='Off';
+  document.getElementById('s-badge').className='badge bg-slate';
+  document.getElementById('s-badge').textContent='Idle';
+  document.getElementById('v-hud').style.display='none';
+  document.getElementById('v-bar').style.display='none';
+  document.getElementById('perf-row').style.display='none';
+  document.getElementById('idle-hint').style.display='block';
+  document.getElementById('flip-btn').style.display='none';
+  showToast(`Session ended — ${present.size} students marked`,'info',4000);
+  refreshLog();
+}
+
+// ── Frame processing ──────────────────────────────────────────────────────
+async function processFrame(){
+  if(pending||!active)return;
+  pending=true;
+  // Safety: always release pending after 3s max
+  const safetyTimer=setTimeout(()=>{pending=false;},3000);
+  const camUrl=document.getElementById('cam-url').value.trim();
+  const t=Date.now();
+  try{
+    let res;
+    if(camUrl){
+      // IP cam mode: server fetches frame from camera, no need to send any image
+      res=await fetch('/api/attendance/process_frame',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ip_cam_mode:true})
+      });
+    }else{
+      // Laptop webcam mode: capture frame from video element
+      const vid=document.getElementById('v-live');
+      if(!vid.videoWidth||vid.readyState<2){clearTimeout(safetyTimer);pending=false;return;}
+      const W=640,H=Math.round(vid.videoHeight*640/vid.videoWidth)||480;
+      const c=document.createElement('canvas');c.width=W;c.height=H;
+      c.getContext('2d').drawImage(vid,0,0,W,H);
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));
+      const form=new FormData();form.append('frame',blob,'f.jpg');
+      res=await fetch('/api/attendance/process_frame',{method:'POST',body:form});
+    }
+    if(!res.ok){clearTimeout(safetyTimer);pending=false;return;}
+    const d=await res.json();
+    const ms=Date.now()-t;
+    document.getElementById('lat-v').textContent=ms;
+    document.getElementById('face-v').textContent=d.boxes?d.boxes.length:0;
+    if(d.boxes&&d.boxes.length) drawBoxes(d.boxes,!!camUrl);
+    else document.getElementById('v-canvas').getContext('2d').clearRect(0,0,9999,9999);
+    (d.newly_marked||[]).forEach(s=>{
+      if(!present.has(s.roll_no)){
+        present.add(s.roll_no);addChip(s.name,s.roll_no);
+        showToast(`${s.name} marked present`,'success',3000);
+      }
+    });
+    if(d.newly_marked&&d.newly_marked.length){updateCount();refreshLog();}
+  }catch(e){console.warn(e);}
+  clearTimeout(safetyTimer);
+  pending=false;
+}
+
+function drawBoxes(boxes,isIpCam){
+  const canvas=document.getElementById('v-canvas');
+  const vid=document.getElementById('v-live');
+  const ipImg=document.getElementById('ip-cam-img');
+  let displayW,displayH;
+  if(isIpCam){
+    displayW=ipImg.clientWidth||640;
+    displayH=ipImg.clientHeight||480;
+  }else{
+    if(!vid.videoWidth)return;
+    displayW=vid.videoWidth;
+    displayH=vid.videoHeight;
+  }
+  canvas.width=displayW;canvas.height=displayH;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // Backend processes frames at 640 width; scale boxes to display dimensions
+  const PROC_W=640;
+  const PROC_H=isIpCam?480:Math.round(vid.videoHeight*640/vid.videoWidth)||480;
+  const sx=displayW/PROC_W, sy=displayH/PROC_H;
+  boxes.forEach(b=>{
+    const {top,right,bottom,left,name,matched}=b;
+    const x=left*sx,y=top*sy,w=(right-left)*sx,h=(bottom-top)*sy;
+    const col=matched?'#059669':'#dc2626';
+    // Box
+    ctx.strokeStyle=col;ctx.lineWidth=2;
+    ctx.shadowColor=col;ctx.shadowBlur=10;
+    ctx.strokeRect(x,y,w,h);ctx.shadowBlur=0;
+    // Corner marks
+    const cl=16;ctx.lineWidth=3;
+    [[x,y,cl,0,0,cl],[x+w,y,-cl,0,0,cl],[x,y+h,cl,0,0,-cl],[x+w,y+h,-cl,0,0,-cl]].forEach(([px,py,d1x,d1y,d2x,d2y])=>{
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+d1x,py+d1y);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+d2x,py+d2y);ctx.stroke();
+    });
+    // Label
+    const fs=Math.max(11,Math.min(14,w*0.12));
+    ctx.font=`600 ${fs}px 'Plus Jakarta Sans',sans-serif`;
+    const tw=ctx.measureText(name).width;
+    const py2=y>fs+10?y-fs-8:y+4;
+    ctx.fillStyle=matched?'rgba(5,150,105,0.92)':'rgba(220,38,38,0.92)';
+    ctx.beginPath();ctx.roundRect(x,py2,tw+14,fs+8,4);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillText(name,x+7,py2+fs+2);
+  });
+}
+
+function addChip(name,roll){
+  const el=document.createElement('div');el.className='chip';
+  el.innerHTML=`<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg><strong>${name}</strong><span class="text-mono text-xs" style="opacity:.7;">${roll}</span>`;
+  document.getElementById('chip-list').appendChild(el);
+}
+function updateCount(){
+  const n=present.size;
+  document.getElementById('p-count').textContent=n;
+  document.getElementById('v-count').textContent=`${n} present`;
+}
+async function pollStatus(){
+  try{
+    const d=await(await fetch('/api/attendance/status')).json();
+    (d.marked_today||[]).forEach(r=>{if(!present.has(r)){present.add(r);updateCount();}});
+  }catch(_){}
+}
+async function refreshLog(){
+  const dept=document.getElementById('att-dept').value;
+  const slot=document.getElementById('att-slot').value;
+  const subj=document.getElementById('att-subj').value;
+  const today=new Date().toISOString().slice(0,10);
+  const p=new URLSearchParams();
+  if(dept)p.set('department',dept);if(slot)p.set('slot',slot);
+  if(subj)p.set('subject',subj);p.set('date',today);
+  const rows=await(await fetch('/api/attendance/records?'+p)).json();
+  const tb=document.getElementById('today-log');
+  if(!rows.length){tb.innerHTML='<tr><td colspan="2" class="tbl-empty" style="padding:14px;">No records yet</td></tr>';return;}
+  tb.innerHTML=rows.map(r=>`<tr><td><div style="display:flex;align-items:center;gap:7px;"><div class="avatar" style="width:24px;height:24px;font-size:9px;">${r.name.slice(0,2).toUpperCase()}</div><div><div style="font-weight:600;font-size:12px;">${r.name}</div><div class="text-mono text-xs text-slate">${r.roll_no}</div></div></div></td><td><span class="badge bg-green text-mono">${r.time}</span></td></tr>`).join('');
+}
+</script>
+{% endblock %}

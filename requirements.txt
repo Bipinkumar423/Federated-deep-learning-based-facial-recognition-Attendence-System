@@ -1,0 +1,13 @@
+flask==3.0.0
+flask-cors==4.0.0
+opencv-python==4.9.0.80
+numpy==1.26.4
+Pillow==10.2.0
+python-dotenv==1.0.1
+
+# Face recognition (requires cmake + dlib)
+# Install in this order:
+#   pip install cmake
+#   pip install dlib
+#   pip install face-recognition
+face-recognition==1.3.0
